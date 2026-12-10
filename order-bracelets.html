@@ -399,6 +399,31 @@ fbq('track', 'PageView');
         margin-top: 6px;
       }
 
+      /* ---------- Marketing Opt-in ---------- */
+      .opt-in-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 4px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .opt-in-row input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        accent-color: #243247;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .opt-in-row .opt-in-label {
+        font-size: 15px;
+        color: #243247;
+        opacity: 0.75;
+        line-height: 1.6;
+      }
+
       /* ---------- Cart Items ---------- */
       .cart-items {
         display: flex;
@@ -1529,6 +1554,35 @@ fbq('track', 'PageView');
               <div class="form-group">
                 <label class="form-label">
                   <span class="required">*</span>
+                  البريد الإلكتروني
+                </label>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  class="form-input"
+                  placeholder="name@example.com"
+                  required
+                  autocomplete="email"
+                  dir="ltr"
+                />
+                <div id="emailError" class="error-message"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="opt-in-row">
+                  <input
+                    type="checkbox"
+                    id="marketing_opt_in"
+                    name="marketing_opt_in"
+                  />
+                  <span class="opt-in-label">راسلني بالعروض وإصدارات أورزي الجديدة</span>
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">
+                  <span class="required">*</span>
                   المحافظة
                 </label>
                 <select id="governorate" name="governorate" class="form-select" required>
@@ -2226,6 +2280,15 @@ fbq('track', 'PageView');
           isValid = false;
         }
 
+        var email = document.getElementById('email').value.trim();
+        if (!email) {
+          showError('emailError', 'البريد الإلكتروني مطلوب');
+          isValid = false;
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showError('emailError', 'يرجى إدخال بريد إلكتروني صحيح');
+          isValid = false;
+        }
+
         var governorate = document.getElementById('governorate').value;
         if (!governorate) {
           showError('governorateError', 'المحافظة مطلوبة');
@@ -2335,10 +2398,16 @@ fbq('track', 'PageView');
         /* Optional notes from landmarks field (with offer tag appended) */
         var notes = landmarksWithOffer || '';
 
+        var email = document.getElementById('email').value.trim();
+        var marketingOptIn = document.getElementById('marketing_opt_in').checked;
+
         var formData = {
           name: document.getElementById('name').value.trim(),
           phone: document.getElementById('phone').value.trim(),
+          email: email,
           altPhone: document.getElementById('altPhone').value.trim(),
+          marketing_opt_in: marketingOptIn,
+          marketing_opt_in_label: marketingOptIn ? 'نعم' : 'لا',
           governorate: document.getElementById('governorate').value,
           area: document.getElementById('area').value,
           address: detailedAddress,
@@ -2404,11 +2473,22 @@ fbq('track', 'PageView');
                 value: totalPrice,
                 currency: 'EGP'
               };
+              var rawEmail = (document.getElementById('email').value || '').trim().toLowerCase();
+              var promises = [];
               if (normalizedPhone && window.crypto && window.crypto.subtle) {
-                var encPhone = new TextEncoder().encode(normalizedPhone);
-                window.crypto.subtle.digest('SHA-256', encPhone).then(function(phoneHashBuf) {
-                  var phoneHex = Array.prototype.map.call(new Uint8Array(phoneHashBuf), function(b) { return ('00' + b.toString(16)).slice(-2); }).join('');
-                  var identifyData = { phone_number: phoneHex };
+                promises.push(window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalizedPhone)));
+              }
+              if (rawEmail && window.crypto && window.crypto.subtle) {
+                promises.push(window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawEmail)));
+              }
+              if (promises.length > 0) {
+                Promise.all(promises).then(function(hashes) {
+                  var identifyData = {};
+                  var fields = [normalizedPhone ? 'phone_number' : null, rawEmail ? 'email' : null].filter(Boolean);
+                  hashes.forEach(function(hashBuf, i) {
+                    var hex = Array.prototype.map.call(new Uint8Array(hashBuf), function(b) { return ('00' + b.toString(16)).slice(-2); }).join('');
+                    identifyData[fields[i]] = hex;
+                  });
                   window.ttq.identify(identifyData);
                   window.ttq.track('PlaceAnOrder', ttqPayload);
                   window.ttq.track('Purchase', ttqPayload);
@@ -2522,7 +2602,7 @@ fbq('track', 'PageView');
         }
       }
 
-      ['name', 'phone', 'area', 'street', 'building', 'floor', 'landmarks', 'governorate'].forEach(function(fieldId) {
+      ['name', 'phone', 'email', 'area', 'street', 'building', 'floor', 'landmarks', 'governorate'].forEach(function(fieldId) {
         var el = document.getElementById(fieldId);
         if (el) {
           el.addEventListener('input', function() {
