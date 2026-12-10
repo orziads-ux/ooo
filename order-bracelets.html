@@ -2275,6 +2275,36 @@ fbq('track', 'PageView');
 
       var lastSubmitTime = 0;
 
+      /* ---------- Meta Pixel Purchase dedupe ----------
+         Guards against the submit handler running twice for the same order
+         (double invocation, retries) firing Purchase two times. */
+      var FB_PURCHASE_DEDUPE_KEY = 'orzi_last_fb_purchase';
+
+      function buildPurchaseSignature(items, totalPrice) {
+        return items.map(function(item) { return item.id + ':' + item.quantity; }).join('|') + '|' + totalPrice;
+      }
+
+      function isDuplicatePurchase(items, totalPrice) {
+        var sig = buildPurchaseSignature(items, totalPrice);
+        try {
+          var raw = sessionStorage.getItem(FB_PURCHASE_DEDUPE_KEY);
+          if (raw) {
+            var rec = JSON.parse(raw);
+            if (rec && rec.sig === sig && Date.now() - rec.ts < 10000) {
+              return true;
+            }
+          }
+          sessionStorage.setItem(FB_PURCHASE_DEDUPE_KEY, JSON.stringify({ sig: sig, ts: Date.now() }));
+        } catch (e) {
+          /* storage unavailable — proceed without dedupe */
+        }
+        return false;
+      }
+
+      function generateOrderId() {
+        return 'ORZI-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      }
+
       form.addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -2373,7 +2403,8 @@ fbq('track', 'PageView');
             body: JSON.stringify(formData),
           });
 
-          if (typeof window !== 'undefined' && window.fbq) {
+          var orderId = generateOrderId();
+          if (typeof window !== 'undefined' && window.fbq && !isDuplicatePurchase(items, totalPrice)) {
             window.fbq('track', 'Purchase', {
               content_ids: items.map(function(item) { return item.id; }),
               content_type: 'product',
@@ -2383,7 +2414,7 @@ fbq('track', 'PageView');
               currency: 'EGP',
               value: totalPrice,
               num_items: totalItems
-            });
+            }, { eventID: orderId });
           }
 
           /* TikTok Pixel: identify + PlaceAnOrder + Purchase */

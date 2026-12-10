@@ -66,6 +66,16 @@ function BraceletSection({
         for (const entry of entries) {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.5 && !viewedRef.current) {
             viewedRef.current = true;
+            const sessionId = `${product.id}:viewed`;
+            try {
+              if (sessionStorage.getItem(sessionId)) {
+                observer.disconnect();
+                return;
+              }
+              sessionStorage.setItem(sessionId, '1');
+            } catch {
+              /* storage unavailable — fall through and fire once via viewedRef */
+            }
             if (typeof window !== 'undefined' && window.fbq) {
               window.fbq('track', 'ViewContent', {
                 content_ids: [product.id],
