@@ -1632,59 +1632,17 @@ fbq('track', 'PageView');
               <div class="form-group">
                 <label class="form-label">
                   <span class="required">*</span>
-                  العنوان
+                  العنوان بالتفصيل
                 </label>
-                <input
-                  type="text"
+                <textarea
                   id="street"
                   name="street"
-                  class="form-input"
-                  placeholder="المنطقة / إسم الشارع"
+                  class="form-textarea"
+                  placeholder="الشارع، رقم المبنى، الدور، معالم قريبة..."
                   required
-                />
+                  rows="3"
+                ></textarea>
                 <div id="streetError" class="error-message"></div>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">
-                  <span class="required">*</span>
-                  رقم المبنى
-                </label>
-                <input
-                  type="text"
-                  id="building"
-                  name="building"
-                  class="form-input"
-                  placeholder="أدخل رقم المبنى"
-                  required
-                />
-                <div id="buildingError" class="error-message"></div>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">
-                  الدور
-                </label>
-                <input
-                  type="text"
-                  id="floor"
-                  name="floor"
-                  class="form-input"
-                  placeholder="أدخل رقم الدور (اختياري)"
-                />
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">
-                  معالم قريبة
-                </label>
-                <input
-                  type="text"
-                  id="landmarks"
-                  name="landmarks"
-                  class="form-input"
-                  placeholder="أدخل معالم قريبة (اختياري)"
-                />
               </div>
 
               <div class="trust-section">
@@ -2303,13 +2261,7 @@ fbq('track', 'PageView');
 
         var street = document.getElementById('street').value.trim();
         if (!street) {
-          showError('streetError', 'اسم الشارع مطلوب');
-          isValid = false;
-        }
-
-        var building = document.getElementById('building').value.trim();
-        if (!building) {
-          showError('buildingError', 'رقم المبنى مطلوب');
+          showError('streetError', 'العنوان مطلوب');
           isValid = false;
         }
 
@@ -2376,27 +2328,12 @@ fbq('track', 'PageView');
           }
         });
 
-        /* Build detailed address string from form fields */
+        /* Detailed address is entered fully by the customer in one field;
+           offer tag rides along in notes so the sheet keeps the offer info */
         var offerTag = getOfferTag();
-        var landmarksVal = document.getElementById('landmarks').value.trim();
-        var landmarksWithOffer = landmarksVal;
-        if (offerTag) {
-          landmarksWithOffer = landmarksVal
-            ? landmarksVal + ' - ' + offerTag
-            : offerTag;
-        }
+        var notes = offerTag || '';
 
-        var addressParts = [];
-        var streetVal = document.getElementById('street').value.trim();
-        var buildingVal = document.getElementById('building').value.trim();
-        var floorVal = document.getElementById('floor').value.trim();
-        if (streetVal) addressParts.push('الشارع: ' + streetVal);
-        if (buildingVal) addressParts.push('مبنى: ' + buildingVal);
-        if (floorVal) addressParts.push('دور: ' + floorVal);
-        var detailedAddress = addressParts.join('، ');
-
-        /* Optional notes from landmarks field (with offer tag appended) */
-        var notes = landmarksWithOffer || '';
+        var detailedAddress = document.getElementById('street').value.trim();
 
         var email = document.getElementById('email').value.trim();
         var marketingOptIn = document.getElementById('marketing_opt_in').checked;
@@ -2602,7 +2539,7 @@ fbq('track', 'PageView');
         }
       }
 
-      ['name', 'phone', 'email', 'area', 'street', 'building', 'floor', 'landmarks', 'governorate'].forEach(function(fieldId) {
+      ['name', 'phone', 'email', 'area', 'street', 'governorate'].forEach(function(fieldId) {
         var el = document.getElementById(fieldId);
         if (el) {
           el.addEventListener('input', function() {
